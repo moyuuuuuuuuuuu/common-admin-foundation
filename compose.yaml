@@ -1,0 +1,56 @@
+services:
+  app:
+    image: ${ADMIN_IMAGE:-common-admin-foundation:local}
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${APP_BIND:-0.0.0.0}:${APP_PORT:-18080}:8080"
+    environment:
+      NODE_ENV: production
+      DB_HOST: ${DB_HOST:-mysql}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME:-admin_starter}
+      DB_USER: ${DB_USER:-admin_starter}
+      DB_PASSWORD: ${DB_PASSWORD:?请先运行初始化脚本生成.env}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?请先配置首次初始化密码}
+      SESSION_HOURS: ${SESSION_HOURS:-8}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      TRUST_PROXY: ${TRUST_PROXY:-}
+      CONFIG_ENCRYPTION_KEY: ${CONFIG_ENCRYPTION_KEY:-}
+      EXCEPTION_APP_ID: ${EXCEPTION_APP_ID:-admin-foundation}
+      EXCEPTION_ENVIRONMENT: ${EXCEPTION_ENVIRONMENT:-production}
+      EXCEPTION_REPORT_URL: ${EXCEPTION_REPORT_URL:-}
+      EXCEPTION_INGEST_TOKEN: ${EXCEPTION_INGEST_TOKEN:-}
+      APP_RELEASE: ${APP_RELEASE:-unknown}
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+  mysql:
+    image: mysql:8.4
+    profiles: [database]
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-admin_starter}
+      MYSQL_USER: ${DB_USER:-admin_starter}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?请先配置数据库密码}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-unused-with-external-database}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--default-time-zone=+00:00"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h127.0.0.1 -u\"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -e 'SELECT 1' >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+volumes:
+  mysql-data:
