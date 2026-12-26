@@ -22,9 +22,13 @@ packages/client/         项目前台上传及验证码请求适配
 
 数据统计仅提供布局与空状态，不包含查询接口或假数字。进入项目后确定用户、业务、文件、邮件或调用等指标的口径，再补权限、查询与图表。无需为了壳子预先引入图表依赖。
 
-异常收集与邮件告警的扩展遵循[语言无关接入规范](exception-reporting.md)和[JSON Schema](contracts/exception-event-v1.schema.json)。PHP、Go、Python、Rust 等项目自行适配其错误处理边界，通过 HTTP/JSON 接入，不要求迁移到 Node.js 或共享数据库。基座的接收端、存储、任务和配置页已实现，不分发各语言客户端。服务端模块在 `server/src/exceptions/`，路由在 `routes-exceptions.ts`；新业务正常拒绝不机械转为异常，需告警的业务状态可在本项目服务端调用 `app.exceptions.enqueue(event)`，外部应用使用独立凭据上报。
+异常收集与邮件告警的扩展遵循[语言无关接入规范](exception-reporting.md)和[JSON Schema](contracts/exception-event-v1.schema.json)。PHP、Go、Python、Rust 等项目自行适配其错误处理边界，通过 HTTP/JSON 接入，不要求迁移到 Node.js；同一项目、同一环境的业务与后管共用数据库，异常仍通过 HTTP/JSON 接口上报，不直接写异常表。基座的接收端、存储、任务和配置页已实现，不分发各语言客户端。服务端模块在 `server/src/exceptions/`，路由在 `routes-exceptions.ts`；新业务正常拒绝不机械转为异常，需告警的业务状态可在本项目服务端调用 `app.exceptions.enqueue(event)`，外部应用使用独立凭据上报。
 
 ## 添加业务功能
+
+同一项目、同一环境的业务表和后管表必须使用同一个 MySQL 数据库（同一 `DB_NAME`/schema），不能拆成业务库与后管库；只共用 MySQL 实例但库名不同不符合要求。后管单独作为服务或容器部署也连接同一个库。不同项目、不同环境及自动化测试库仍各自隔离。
+
+新项目只创建一个项目库，业务迁移与底座迁移在该库内维护。已有项目复用原业务库，先比较现有表名（含迁移记录表）、关联、身份ID类型及约束，再按项目迁移惯例增加兼容的后管表，不直接执行底座全量初始化。共库不要求业务用户与管理员共用身份体系，也不要求不同服务共用 ORM 或进程。
 
 以文章管理为例：
 
